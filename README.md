@@ -245,7 +245,8 @@ reporting the *upcoming* profile rather than the *current* one.
 The EDID strings in the `~/.config/autorandr/*/setup` files may contain an
 asterisk to enable wildcard matching: Such EDIDs are matched against connected
 monitors using the usual file name globbing rules. This can be used to create
-profiles matching multiple (or any) monitors.
+profiles matching multiple (or any) monitors. With `--match-edid`, such a
+profile also matches when the monitor is connected to a different output.
 
 ### udev triggers with NVidia cards
 
