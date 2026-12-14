@@ -733,33 +733,41 @@ def match_asterisk(pattern, data):
 
 
 def update_profiles_edid(profiles, config):
-    fp_map = {}
-    for c in config:
-        if config[c].fingerprint is not None:
-            fp_map[config[c].fingerprint] = c
+    """Rename the outputs of each profile to where their monitors are connected now
 
-    for p in profiles:
-        profile_config = profiles[p]["config"]
+    Monitors are compared with fingerprint_equals(), so EDIDs with a wildcard
+    match, and each connected output is given to at most one monitor of a
+    profile. A monitor that is still connected to its saved output keeps it.
+    A profile is left as it is unless all of its monitors are found.
+    """
+    connected = {name: output for name, output in config.items() if output.edid}
 
-        for fingerprint in fp_map:
-            for c in list(profile_config.keys()):
-                if profile_config[c].fingerprint != fingerprint or c == fp_map[fingerprint]:
-                    continue
+    for profile_name, profile in profiles.items():
+        profile_config = profile["config"]
+        new_names = {}
 
-                print("%s: renaming display %s to %s" % (p, c, fp_map[fingerprint]), file=sys.stderr)
+        for name, output in profile_config.items():
+            if name in connected and output.fingerprint_equals(connected[name]):
+                new_names[name] = name
 
-                tmp_disp = profile_config[c]
-
-                if fp_map[fingerprint] in profile_config:
-                    # Swap the two entries
-                    profile_config[c] = profile_config[fp_map[fingerprint]]
-                    profile_config[c].output = c
-                else:
-                    # Object is reassigned to another key, drop this one
-                    del profile_config[c]
-
-                profile_config[fp_map[fingerprint]] = tmp_disp
-                profile_config[fp_map[fingerprint]].output = fp_map[fingerprint]
+        for name, output in profile_config.items():
+            if name in new_names:
+                continue
+            for candidate, candidate_output in connected.items():
+                if candidate not in new_names.values() and output.fingerprint_equals(candidate_output):
+                    new_names[name] = candidate
+                    break
+            else:
+                break
+        else:
+            renamed = {}
+            for name, new_name in new_names.items():
+                if name != new_name:
+                    print("%s: renaming display %s to %s" % (profile_name, name, new_name), file=sys.stderr)
+                profile_config[name].output = new_name
+                renamed[new_name] = profile_config[name]
+            profile_config.clear()
+            profile_config.update(renamed)
 
 
 def find_profiles(current_config, profiles):
